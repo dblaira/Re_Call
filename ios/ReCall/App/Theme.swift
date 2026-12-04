@@ -36,11 +36,14 @@ struct BrandPageHeader<Controls: View>: View {
     let title: String
     var centered = false
     @ViewBuilder var controls: () -> Controls
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(Brand.serif(48))
+                .font(Brand.serif(isRegularWidth ? 52 : 48))
                 .foregroundStyle(.white)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -49,10 +52,10 @@ struct BrandPageHeader<Controls: View>: View {
                 .font(.system(size: 15, weight: .semibold))
         }
         .foregroundStyle(Brand.tan)
-        .padding(.horizontal, 18)
+        .padding(.horizontal, isRegularWidth ? 28 : 18)
         .padding(.top, 18)
         .padding(.bottom, 4)
-        .frame(height: 128, alignment: .top)
+        .frame(height: isRegularWidth ? 132 : 128, alignment: .top)
         .frame(maxWidth: .infinity)
         .background(Brand.nearBlack.ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { Rectangle().fill(Brand.crimson).frame(height: 2) }

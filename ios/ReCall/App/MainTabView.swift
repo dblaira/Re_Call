@@ -7,6 +7,7 @@ import UIKit
 struct MainTabView: View {
     @ObservedObject private var titleEditing = CardTitleEditingState.shared
     @EnvironmentObject var store: ReminderStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var tab: Tab = .reminders
     @StateObject private var proImages = ProImageStore()
     private struct EntryPresentation: Identifiable {
@@ -46,11 +47,20 @@ struct MainTabView: View {
         }
         .preferredColorScheme(.dark)
         .sheet(item: $entryForm) { presentation in
-            ReminderFormView(
-                initialKind: presentation.kind,
-                existing: presentation.existing,
-                existingTags: knownTags
-            ) { store.save($0) }
+            entrySheetContent(for: presentation)
+        }
+    }
+
+    @ViewBuilder private func entrySheetContent(for presentation: EntryPresentation) -> some View {
+        let form = ReminderFormView(
+            initialKind: presentation.kind,
+            existing: presentation.existing,
+            existingTags: knownTags
+        ) { store.save($0) }
+        if #available(iOS 18.0, *) {
+            form.presentationSizing(.page)
+        } else {
+            form
         }
     }
 
@@ -86,6 +96,7 @@ struct MainTabView: View {
             tabButton(.calendar, icon: "calendar", label: "Calendar").frame(maxWidth: .infinity)
             tabButton(.pro, icon: "briefcase.fill", label: "PRO").frame(maxWidth: .infinity)
         }
+        .frame(maxWidth: horizontalSizeClass == .regular ? 680 : .infinity)
         .padding(.top, 10)
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
@@ -224,6 +235,9 @@ struct MainTabView: View {
 /// uneven cards remain their natural heights and flow through two independent columns.
 struct ProfessionalTemplatesView: View {
     var onPick: (ShapeTileSpec) -> Void = { _ in }
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     private let starterLeftTiles: [ShapeTileSpec] = [
         .init(id: "pro-reply", title: "Reply with leverage", bg: Brand.crimson, fg: .white, tags: ["PERSON", "URL"], height: 170, dark: true, templateID: "FindLeveragePointReminder"),
@@ -263,22 +277,22 @@ struct ProfessionalTemplatesView: View {
             .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("professionalTemplateGrid")
         }
-        .padding(.top, 18)
-        .padding(.horizontal, 16)
+        .padding(.top, isRegularWidth ? 24 : 18)
+        .padding(.horizontal, isRegularWidth ? 28 : 16)
         .padding(.bottom, 150)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.tan)
     }
 
     private func masonryColumns(left: [ShapeTileSpec], right: [ShapeTileSpec]) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        HStack(alignment: .top, spacing: isRegularWidth ? 16 : 10) {
             column(left)
             column(right)
         }
     }
 
     private func column(_ tiles: [ShapeTileSpec]) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: isRegularWidth ? 16 : 10) {
             ForEach(tiles) { spec in
                 EditableCardButton(cardTitle: spec.cardTitle, action: { onPick(spec) }) {
                     ShapeTile(spec: spec)

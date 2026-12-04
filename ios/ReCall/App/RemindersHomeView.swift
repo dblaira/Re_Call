@@ -6,8 +6,11 @@ struct RemindersHomeView: View {
     var onOpen: (Reminder) -> Void = { _ in }
 
     @EnvironmentObject private var store: ReminderStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     @State private var armedReorderId: UUID?
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,43 +62,82 @@ struct RemindersHomeView: View {
     }
 
     private var band: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: isRegularWidth ? 16 : 8) {
             if feed.isEmpty {
                 Text("Nothing yet — tap + to add your first.")
-                    .font(.system(size: 15)).foregroundStyle(Brand.nearBlack.opacity(0.65))
-                    .padding(.vertical, 6)
+                    .font(.system(size: isRegularWidth ? 17 : 15))
+                    .foregroundStyle(Brand.nearBlack.opacity(0.65))
+                    .padding(.vertical, isRegularWidth ? 12 : 6)
+            } else if isRegularWidth {
+                regularFeedGrid
             } else {
                 ForEach(Array(feed.enumerated()), id: \.element.id) { idx, rem in
-                    // Color tiers importance: #1 white, #2 red, everything else black.
-                    let c: (bg: Color, fg: Color, accent: Color) =
-                        idx == 0 ? (.white, Brand.nearBlack, Brand.crimson)
-                        : idx == 1 ? (Brand.darkRed, .white, .white)
-                        : (Brand.tan, Brand.nearBlack, Brand.crimson)   // light brown, dark text
-                    let detail: CardDetail = idx == 0 ? .full : (idx == 1 ? .medium : .minimal)
-                    UpNextCardRow(
-                        reminderId: rem.id,
-                        cardTitle: .reminder(rem, title: rem.firstThemeAnswer),
-                        armedId: $armedReorderId,
-                        actions: cardActions(rem),
-                        onTap: { onOpen(rem) },
-                        onMoveUp: { store.moveUpNext(rem, direction: .up) },
-                        onMoveDown: { store.moveUpNext(rem, direction: .down) }
-                    ) {
-                        // Adam, 2026-10-15: the Theme entry reads first on the main page cards,
-                        // never the delegation entry or the question itself.
-                        BandCard(reminder: rem, bg: c.bg, fg: c.fg, accent: c.accent,
-                                 title: rem.firstThemeAnswer, detail: detail, showsTextDetails: false)
-                            .accessibilityElement(children: .contain)
-                            .accessibilityIdentifier(idx == 0 ? "upNextCard0" : "upNextCard")
-                    }
+                    feedCardRow(idx: idx, rem: rem)
                 }
             }
         }
-        .padding(.top, 14)
-        .padding(.bottom, 16)
-        .padding(.horizontal, 16)
+        .padding(.top, isRegularWidth ? 20 : 14)
+        .padding(.bottom, isRegularWidth ? 24 : 16)
+        .padding(.horizontal, isRegularWidth ? 28 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.tan)
+    }
+
+    @ViewBuilder private var regularFeedGrid: some View {
+        let featured = Array(feed.prefix(2).enumerated())
+        let rest = Array(feed.enumerated().dropFirst(2))
+
+        if featured.count == 2 {
+            HStack(alignment: .top, spacing: 16) {
+                ForEach(featured, id: \.element.id) { idx, rem in
+                    feedCardRow(idx: idx, rem: rem, minHeight: 168)
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        .zIndex(armedReorderId == rem.id ? 10 : 0)
+                }
+            }
+        } else if let first = featured.first {
+            feedCardRow(idx: first.offset, rem: first.element, minHeight: 168)
+                .zIndex(armedReorderId == first.element.id ? 10 : 0)
+        }
+
+        if !rest.isEmpty {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)],
+                alignment: .leading,
+                spacing: 16
+            ) {
+                ForEach(rest, id: \.element.id) { idx, rem in
+                    feedCardRow(idx: idx, rem: rem, minHeight: 136)
+                        .zIndex(armedReorderId == rem.id ? 10 : 0)
+                }
+            }
+        }
+    }
+
+    private func feedCardRow(idx: Int, rem: Reminder, minHeight: CGFloat? = nil) -> some View {
+        // Color tiers importance: #1 white, #2 red, everything else tan.
+        let c: (bg: Color, fg: Color, accent: Color) =
+            idx == 0 ? (.white, Brand.nearBlack, Brand.crimson)
+            : idx == 1 ? (Brand.darkRed, .white, .white)
+            : (Brand.tan, Brand.nearBlack, Brand.crimson)   // light brown, dark text
+        let detail: CardDetail = idx == 0 ? .full : (idx == 1 ? .medium : .minimal)
+        return UpNextCardRow(
+            reminderId: rem.id,
+            cardTitle: .reminder(rem, title: rem.firstThemeAnswer),
+            armedId: $armedReorderId,
+            actions: cardActions(rem),
+            onTap: { onOpen(rem) },
+            onMoveUp: { store.moveUpNext(rem, direction: .up) },
+            onMoveDown: { store.moveUpNext(rem, direction: .down) }
+        ) {
+            // Adam, 2026-10-15: the Theme entry reads first on the main page cards,
+            // never the delegation entry or the question itself.
+            BandCard(reminder: rem, bg: c.bg, fg: c.fg, accent: c.accent,
+                     title: rem.firstThemeAnswer, detail: detail, showsTextDetails: false,
+                     minHeight: minHeight, showsSubtleBorderOnTan: isRegularWidth)
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier(idx == 0 ? "upNextCard0" : "upNextCard")
+        }
     }
 
     /// SAVY's collapsed completed indicator. Closed: `COMPLETED N >`. Open: the rows.
@@ -125,6 +167,8 @@ struct BandCard: View {
     var detail: CardDetail = .minimal
     /// Adam, 2026-10-15: main page cards match SAVY — label, answer, then pills.
     var showsTextDetails: Bool = true
+    var minHeight: CGFloat? = nil
+    var showsSubtleBorderOnTan: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -169,10 +213,15 @@ struct BandCard: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: minHeight, alignment: .topLeading)
         .background(bg)
         .clipShape(RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.white.opacity(0.08)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(showsSubtleBorderOnTan && bg == Brand.tan
+                        ? Brand.nearBlack.opacity(0.14)
+                        : Color.white.opacity(0.08))
+        )
     }
 
     private var kindIcon: String {

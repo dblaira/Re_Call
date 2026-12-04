@@ -9,13 +9,15 @@ struct ProArrangedImages: View {
     var addImage: (UUID, ProImageImportSource) -> Void
     var open: (ProImageCard) -> Void
     var report: (String) -> Void
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var saving = false
     @State private var choosingSquare: ProLibraryArrangement.Area?
     @State private var removingCard: ProImageCard?
 
-    // Pinterest's supplied 1320 px screenshot uses 270 × 405 px thumbnails.
-    private let rowWidth: CGFloat = 90
-    private let rowHeight: CGFloat = 135
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
+    // Pinterest's supplied 1320 px screenshot uses 270 × 405 px thumbnails; scale comfortably on iPad.
+    private var rowWidth: CGFloat { isRegularWidth ? 140 : 90 }
+    private var rowHeight: CGFloat { isRegularWidth ? 210 : 135 }
 
     var body: some View {
         VStack(spacing: arranging ? 24 : 2) {
@@ -59,15 +61,28 @@ struct ProArrangedImages: View {
 
     private func grid(_ area: ProLibraryArrangement.Area) -> some View {
         let cards = library.cards(in: area)
-        let gap: CGFloat = arranging ? 12 : 2
-        let columnWidth = max(1, availableWidth - 36 - gap)
+        let horizontalInset: CGFloat = isRegularWidth ? 28 : 18
+        let gap: CGFloat = arranging ? (isRegularWidth ? 16 : 12) : (isRegularWidth ? 8 : 2)
+        let useThreeColumns = isRegularWidth && availableWidth >= 900
+        let columnWidth = max(1, availableWidth - (horizontalInset * 2) - gap * (useThreeColumns ? 2 : 1))
         return VStack(alignment: .leading, spacing: 14) {
             if arranging { heading(area) }
-            HStack(alignment: .top, spacing: gap) {
-                column(cards.enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element), area: area)
-                    .frame(width: columnWidth * 0.58)
-                column(cards.enumerated().filter { !$0.offset.isMultiple(of: 2) }.map(\.element), area: area)
-                    .frame(width: columnWidth * 0.42)
+            if useThreeColumns {
+                HStack(alignment: .top, spacing: gap) {
+                    column(cards.enumerated().filter { $0.offset % 3 == 0 }.map(\.element), area: area)
+                        .frame(width: columnWidth * 0.38)
+                    column(cards.enumerated().filter { $0.offset % 3 == 1 }.map(\.element), area: area)
+                        .frame(width: columnWidth * 0.34)
+                    column(cards.enumerated().filter { $0.offset % 3 == 2 }.map(\.element), area: area)
+                        .frame(width: columnWidth * 0.28)
+                }
+            } else {
+                HStack(alignment: .top, spacing: gap) {
+                    column(cards.enumerated().filter { $0.offset.isMultiple(of: 2) }.map(\.element), area: area)
+                        .frame(width: columnWidth * 0.58)
+                    column(cards.enumerated().filter { !$0.offset.isMultiple(of: 2) }.map(\.element), area: area)
+                        .frame(width: columnWidth * 0.42)
+                }
             }
             if arranging {
                 dropTarget(area)
@@ -83,7 +98,7 @@ struct ProArrangedImages: View {
                 addSquareButton(after: area)
             }
         }
-        .padding(.horizontal, 18)
+        .padding(.horizontal, horizontalInset)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("proGrid-\(area.id)")
     }
@@ -126,8 +141,9 @@ struct ProArrangedImages: View {
     }
 
     private func square(_ area: ProLibraryArrangement.Area) -> some View {
-        let side = max(1, availableWidth - 8)
-        return VStack(alignment: .leading, spacing: 14) {
+        let rawSide = max(1, availableWidth - (isRegularWidth ? 56 : 8))
+        let side = isRegularWidth ? min(rawSide, 560) : rawSide
+        return VStack(alignment: isRegularWidth ? .center : .leading, spacing: 14) {
             if arranging { heading(area).padding(.horizontal, 14) }
             if let card = library.cards(in: area).first {
                 tile(card, area: area, imageHeight: side).frame(width: side)

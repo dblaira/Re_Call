@@ -5,10 +5,13 @@ import SwiftUI
 /// "now" line, and an all-day row. Backed by the real store.
 struct CalendarView: View {
     @EnvironmentObject var store: ReminderStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     var onOpen: (Reminder) -> Void = { _ in }
 
     @State private var month: Date = Date()      // any date inside the displayed month
     @State private var selected: Date = Date()
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     private let cal = Calendar.current
     private let hourHeight: CGFloat = 56
@@ -20,21 +23,74 @@ struct CalendarView: View {
         ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 hero(proxy)
-                ScrollView {
-                    VStack(spacing: 18) {
+                if isRegularWidth {
+                    regularSplitBody
+                } else {
+                    ScrollView {
+                        VStack(spacing: 18) {
+                            monthCard
+                            dayHeader
+                            allDayRow
+                            timeline
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.top, 16)
+                        .padding(.bottom, 150)
+                    }
+                    .accessibilityIdentifier("calendarScroll")
+                }
+            }
+            .background(Brand.tan)
+        }
+    }
+
+    private var regularSplitBody: some View {
+        GeometryReader { geo in
+            let monthColumnWidth = min(max(geo.size.width * 0.36, 350), 460)
+            HStack(alignment: .top, spacing: 24) {
+                ScrollView(showsIndicators: false) {
+                    VStack(alignment: .leading, spacing: 16) {
                         monthCard
+                        selectedDaySummaryCard
+                    }
+                    .padding(.top, 20)
+                    .padding(.bottom, 150)
+                }
+                .frame(width: monthColumnWidth)
+
+                ScrollView {
+                    VStack(spacing: 16) {
                         dayHeader
                         allDayRow
                         timeline
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.top, 16)
+                    .padding(.top, 20)
                     .padding(.bottom, 150)
                 }
+                .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("calendarScroll")
             }
-            .background(Brand.tan)
+            .padding(.horizontal, 28)
         }
+    }
+
+    private var selectedDaySummaryCard: some View {
+        let dayItems = reminders(on: selected)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(selected.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                .font(Brand.serif(22, weight: .bold))
+                .foregroundStyle(Brand.nearBlack)
+            Text(dayItems.isEmpty
+                 ? "Open day — nothing scheduled yet."
+                 : "\(dayItems.count) scheduled \(dayItems.count == 1 ? "item" : "items")")
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(dayItems.isEmpty ? Brand.nearBlack.opacity(0.6) : Brand.crimson)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.75))
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.black.opacity(0.08)))
     }
 
     // MARK: Hero

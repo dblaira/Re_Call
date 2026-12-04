@@ -65,23 +65,24 @@ struct UpNextCardRow<Content: View>: View {
                         .transition(.scale(scale: 0.6).combined(with: .opacity))
                 }
             }
-            .overlay {
-                if isArmed {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 11)
-                            .strokeBorder(Brand.crimson.opacity(0.45), lineWidth: 8)
-                            .padding(-4)
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(Brand.crimson, lineWidth: 4)
-                    }
+            .offset(x: swipeOffset)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            if isArmed {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 11)
+                        .strokeBorder(Brand.crimson.opacity(0.45), lineWidth: 8)
+                        .padding(-4)
+                    RoundedRectangle(cornerRadius: 8)
+                        .strokeBorder(Brand.crimson, lineWidth: 4)
                 }
             }
-            .offset(x: swipeOffset)
-            .scaleEffect(isArmed ? 1.04 : 1)
-            .shadow(color: isArmed ? Brand.crimson.opacity(0.55) : .clear, radius: 22, y: 0)
-            .shadow(color: isArmed ? Brand.crimson.opacity(0.3) : .clear, radius: 6, y: 2)
-            .animation(.snappy, value: isArmed)
         }
+        .scaleEffect(isArmed ? 1.04 : 1)
+        .shadow(color: isArmed ? Brand.crimson.opacity(0.55) : .clear, radius: 22, y: 0)
+        .shadow(color: isArmed ? Brand.crimson.opacity(0.3) : .clear, radius: 6, y: 2)
+        .animation(.snappy, value: isArmed)
         .recallCardTitleContext(titleSession)
         .accessibilityAction(named: "Change Title", beginTitleEditing)
         .onDisappear {

@@ -5,7 +5,10 @@ struct ActionsHomeView: View {
     var onOpen: (Reminder) -> Void = { _ in }
 
     @EnvironmentObject private var store: ReminderStore
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var armedReorderId: UUID?
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     private var actions: [Reminder] {
         store.active.filter { $0.kind == .action }
@@ -30,39 +33,78 @@ struct ActionsHomeView: View {
     }
 
     private var priorityBand: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: isRegularWidth ? 16 : 10) {
             if actions.isEmpty {
                 emptyState
+            } else if isRegularWidth {
+                regularActionsGrid
             } else {
                 ForEach(Array(actions.enumerated()), id: \.element.id) { idx, action in
-                    UpNextCardRow(
-                        reminderId: action.id,
-                        cardTitle: .reminder(action),
-                        armedId: $armedReorderId,
-                        actions: cardActions(action),
-                        onTap: { onOpen(action) },
-                        onMoveUp: { store.moveUpNext(action, direction: .up) },
-                        onMoveDown: { store.moveUpNext(action, direction: .down) }
-                    ) {
-                        BandCard(
-                            reminder: action,
-                            bg: cardColors(for: idx).bg,
-                            fg: cardColors(for: idx).fg,
-                            accent: cardColors(for: idx).accent,
-                            detail: idx == 0 ? .full : (idx == 1 ? .medium : .minimal)
-                        )
-                        .scaleEffect(x: 1, y: cardScale(for: idx), anchor: .top)
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier(idx == 0 ? "topActionCard" : "actionCard")
-                    }
+                    actionCardRow(idx: idx, action: action, applyScale: true)
                 }
             }
         }
-        .padding(.top, 14)
-        .padding(.bottom, 16)
-        .padding(.horizontal, 16)
+        .padding(.top, isRegularWidth ? 20 : 14)
+        .padding(.bottom, isRegularWidth ? 24 : 16)
+        .padding(.horizontal, isRegularWidth ? 28 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Brand.tan)
+    }
+
+    @ViewBuilder private var regularActionsGrid: some View {
+        let featured = Array(actions.prefix(2).enumerated())
+        let rest = Array(actions.enumerated().dropFirst(2))
+
+        if featured.count == 2 {
+            HStack(alignment: .top, spacing: 16) {
+                ForEach(featured, id: \.element.id) { idx, action in
+                    actionCardRow(idx: idx, action: action, applyScale: false, minHeight: 168)
+                        .frame(maxWidth: .infinity, alignment: .top)
+                        .zIndex(armedReorderId == action.id ? 10 : 0)
+                }
+            }
+        } else if let first = featured.first {
+            actionCardRow(idx: first.offset, action: first.element, applyScale: false, minHeight: 168)
+                .zIndex(armedReorderId == first.element.id ? 10 : 0)
+        }
+
+        if !rest.isEmpty {
+            LazyVGrid(
+                columns: [GridItem(.adaptive(minimum: 340), spacing: 16, alignment: .top)],
+                alignment: .leading,
+                spacing: 16
+            ) {
+                ForEach(rest, id: \.element.id) { idx, action in
+                    actionCardRow(idx: idx, action: action, applyScale: false, minHeight: 136)
+                        .zIndex(armedReorderId == action.id ? 10 : 0)
+                }
+            }
+        }
+    }
+
+    private func actionCardRow(idx: Int, action: Reminder, applyScale: Bool, minHeight: CGFloat? = nil) -> some View {
+        UpNextCardRow(
+            reminderId: action.id,
+            cardTitle: .reminder(action),
+            armedId: $armedReorderId,
+            actions: cardActions(action),
+            onTap: { onOpen(action) },
+            onMoveUp: { store.moveUpNext(action, direction: .up) },
+            onMoveDown: { store.moveUpNext(action, direction: .down) }
+        ) {
+            BandCard(
+                reminder: action,
+                bg: cardColors(for: idx).bg,
+                fg: cardColors(for: idx).fg,
+                accent: cardColors(for: idx).accent,
+                detail: idx == 0 ? .full : (idx == 1 ? .medium : .minimal),
+                minHeight: minHeight,
+                showsSubtleBorderOnTan: isRegularWidth
+            )
+            .scaleEffect(x: 1, y: applyScale ? cardScale(for: idx) : 1, anchor: .top)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier(idx == 0 ? "topActionCard" : "actionCard")
+        }
     }
 
     @ViewBuilder private var completedBand: some View {

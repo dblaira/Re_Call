@@ -51,7 +51,10 @@ struct CompletedBand: View {
     var onDelete: (Reminder) -> Void
     var bottomPadding: CGFloat = 4
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var isExpanded = false
+
+    private var isRegularWidth: Bool { horizontalSizeClass == .regular }
 
     var body: some View {
         if items.isEmpty {
@@ -83,21 +86,41 @@ struct CompletedBand: View {
                 .accessibilityIdentifier(toggleIdentifier)
 
                 if isExpanded {
-                    ForEach(items.prefix(12)) { reminder in
-                        ItemRow(
-                            reminder: reminder,
-                            completed: true,
-                            darkBackground: false,
-                            onToggle: { onUncomplete(reminder) },
-                            onTap: { onOpen(reminder) },
-                            onDelete: { onDelete(reminder) }
-                        )
+                    if isRegularWidth {
+                        LazyVGrid(
+                            columns: [GridItem(.flexible(), spacing: 16), GridItem(.flexible(), spacing: 16)],
+                            alignment: .leading,
+                            spacing: 10
+                        ) {
+                            ForEach(items.prefix(12)) { reminder in
+                                ItemRow(
+                                    reminder: reminder,
+                                    completed: true,
+                                    darkBackground: false,
+                                    onToggle: { onUncomplete(reminder) },
+                                    onTap: { onOpen(reminder) },
+                                    onDelete: { onDelete(reminder) }
+                                )
+                            }
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                    } else {
+                        ForEach(items.prefix(12)) { reminder in
+                            ItemRow(
+                                reminder: reminder,
+                                completed: true,
+                                darkBackground: false,
+                                onToggle: { onUncomplete(reminder) },
+                                onTap: { onOpen(reminder) },
+                                onDelete: { onDelete(reminder) }
+                            )
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
                     }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
                 }
             }
             .padding(.top, 18)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, isRegularWidth ? 28 : 16)
             .padding(.bottom, bottomPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Brand.tan)

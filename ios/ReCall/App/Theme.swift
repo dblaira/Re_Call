@@ -31,7 +31,8 @@ enum Brand {
     }
 }
 
-/// One header size for the four tabs, with navy extending through the status-bar safe area.
+/// One header size for the four tabs, with navy extending through the status-bar safe area
+/// and to both side edges, where iPhone Duo keeps its clock and battery.
 struct BrandPageHeader<Controls: View>: View {
     let title: String
     var centered = false
@@ -57,8 +58,11 @@ struct BrandPageHeader<Controls: View>: View {
         .padding(.bottom, 4)
         .frame(height: isRegularWidth ? 132 : 128, alignment: .top)
         .frame(maxWidth: .infinity)
-        .background(Brand.nearBlack.ignoresSafeArea(edges: .top))
-        .overlay(alignment: .bottom) { Rectangle().fill(Brand.crimson).frame(height: 2) }
+        .background(Brand.nearBlack.ignoresSafeArea(edges: [.top, .horizontal]))
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(Brand.crimson).frame(height: 2)
+                .ignoresSafeArea(.container, edges: .horizontal)
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pageHeader")
     }

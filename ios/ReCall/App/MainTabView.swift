@@ -102,7 +102,10 @@ struct MainTabView: View {
         .frame(maxWidth: .infinity)
         .background(Color.white)
         .background(Color.white.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Color.black.opacity(0.08)).frame(height: 0.5) }
+        .overlay(alignment: .top) {
+            Rectangle().fill(Color.black.opacity(0.08)).frame(height: 0.5)
+                .ignoresSafeArea(.container, edges: .horizontal)
+        }
         .overlay(alignment: .top) {
             ZStack {
                 if fabMenuOpen {
